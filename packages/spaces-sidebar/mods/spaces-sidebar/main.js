@@ -162,6 +162,8 @@ export default class Spaces extends View {
       for (const state of Object.values(this.reconnecting)) state.busy = false;
     } catch { this.reconnecting = {}; }
     try { this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]")); } catch { this.folded = new Set(); }
+    // Spaces whose agents are listed under their row.
+    try { this.agentsOpen = new Set(JSON.parse(localStorage.getItem("spaces.agents.open") ?? "[]")); } catch { this.agentsOpen = new Set(); }
     this.refreshMachines(cx);
     cx.timer.every(15000, cx => this.refreshMachines(cx));
     this.stackLists = {}; // machine ("" here) -> { ddev, compose, containers }: what runs there
@@ -457,6 +459,10 @@ export default class Spaces extends View {
   // Key commands, e.g. "cmd-shift-n": "spaces-sidebar.new-folder" in keys.json.
   command(name) {
     if (name === "new-folder") naming({ title: "New folder", on: here() });
+    else if (name === "show-agents" || name === "hide-agents") {
+      this.agentsOpen = new Set(name === "show-agents" ? spaces().map((s) => s.id) : []);
+      localStorage.setItem("spaces.agents.open", JSON.stringify([...this.agentsOpen]));
+    }
     else if (name === "fold-all" || name === "unfold-all") this.change((m) => model.folders(m).forEach((f) => model.setFolded(m, f.id, name === "fold-all")));
   }
 
@@ -606,6 +612,10 @@ export default class Spaces extends View {
         const last = j === rows.length - 1;
         const at = { node: n.r.w.id, kids: n.kids.map((k) => k.w.id), folder: f?.id ?? null, first: j === 0, last, closes: closes && last };
         out.push({ el: collapsed ? this.compact(r, t) : this.row(r, t, at), reveal: r.w.active });
+        // An open space lists its agents under its row.
+        if (!collapsed && this.agentsOpen.has(r.w.id)) {
+          for (const a of agents().filter((a) => a.space === r.w.id)) out.push({ el: this.agentRow(a, t, (f?.id ? INDENT : 0) + (r.tree ? 22 : 0)), reveal: false });
+        }
       });
     };
     for (const e of top) {
@@ -998,6 +1008,7 @@ export default class Spaces extends View {
         h_flex()
           .gap(9)
           .items_center()
+          .child(this.agentsToggle(w, sessions, t))
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
           .when(!tree, el => el.child(div().relative().size(18).flex_none()
             .child(h_flex().size_full().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(spaceAvatar(label)))
@@ -1009,6 +1020,59 @@ export default class Spaces extends View {
           .when(own.some((s) => !s.dev), el => el.child(this.stackButton(w, own.filter((s) => !s.dev), t, "stack")))
           .when(own.some((s) => s.dev), el => el.child(this.stackButton(w, own.filter((s) => s.dev), t, "dev"))),
       );
+  }
+
+  // The chevron before a space's avatar that lists or hides its agents. Every row keeps its
+  // place so avatars line up; it shows only when the space has agents.
+  agentsToggle(w, sessions, t) {
+    const open = this.agentsOpen.has(w.id);
+    const box = h_flex().id(`agents-toggle-${w.id}`).size(14).ml(-6).mr(-5).flex_none().items_center().justify_center().rounded(4);
+    if (!sessions) return box;
+    return box
+      .text_color(t.dim)
+      .hover((s) => s.text_color(t.foreground).bg(t.raised))
+      .tooltip(open ? "Hide agents" : "Show agents")
+      // Its own press: the row's would begin a drag.
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        open ? this.agentsOpen.delete(w.id) : this.agentsOpen.add(w.id);
+        localStorage.setItem("spaces.agents.open", JSON.stringify([...this.agentsOpen]));
+        cx.notify();
+      })
+      .child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(10));
+  }
+
+  // One agent under its open space: status, name, and its tab. A click shows it.
+  agentRow(a, t, inset) {
+    const unread = (shared("agents.unread") ?? {})[a.address];
+    const status = a.status === "idle" && unread ? "done" : a.status;
+    // What an agent puts before its title: a status glyph or spinner and a separator.
+    const titled = (a.title ?? "").replace(/^[^\p{L}\p{N}~/\\.]+/u, "").trim();
+    const label = names.hidden() ? (a.program?.name ?? "Agent") : a.pane_name || titled || a.program?.name || "Agent";
+    const tab = names.hidden() ? `Tab ${a.tab_index + 1}` : a.tab_name || `Tab ${a.tab_index + 1}`;
+    const dot = status === "working"
+      ? svg("mods/workspace-chrome/spinner.svg").size(10).flex_none().text_color(t.working).spin(900)
+      : div().size(6).mx(2).flex_none().rounded(3)
+        .when(status === "idle", (el) => el.border_1().border_color(t.dim))
+        .when(status !== "idle", (el) => el.bg(tone(t, status)));
+    return h_flex()
+      .id(`space-agent-${a.address}`)
+      .h(24)
+      .pl(37 + inset)
+      .pr(8)
+      .gap(7)
+      .flex_none()
+      .items_center()
+      .rounded(6)
+      .text_size(12)
+      .cursor_pointer()
+      .when(a.focused, (el) => el.bg(t.selected))
+      .when(!a.focused, (el) => el.hover((s) => s.bg(t.hover)))
+      .on_click(() => run("agent.focus", { terminal: a.address }))
+      .child(dot)
+      .child(div().flex_1().min_w(0).truncate().text_color(a.focused ? t.foreground : t.muted).child(label))
+      .child(div().flex_none().max_w(70).truncate().text_size(11).text_color(t.dim).child(tab));
   }
 
   // How many agent sessions a space has, on its avatar's corner (`inline`: beside a worktree row's

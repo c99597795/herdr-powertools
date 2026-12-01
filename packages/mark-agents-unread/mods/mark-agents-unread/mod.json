@@ -11,6 +11,12 @@
       "command": "mark-agents-unread.toggle",
       "group": "Agents",
       "words": "unread read mark"
+    },
+    {
+      "title": "Show / Hide Agents List",
+      "command": "mark-agents-unread.toggle-agents",
+      "group": "Agents",
+      "words": "agents fold collapse expand hide show"
     }
   ]
 }
