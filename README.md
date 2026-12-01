@@ -6,7 +6,7 @@ Keep an agent's terminal, the file it is changing, and the Git diff side by side
 
 **Agent support.** Agent Usage reads Claude Code and Codex, and the optional Git commit-message writer can use either one. The file editor, search, Git tools and the Spaces sidebar work with ordinary terminals. You can mark agents unread when Herdr recognizes their status.
 
-[See the whole window](docs/images/overview.webp) · [Install and update](#install) · [Upgrading an earlier install](#upgrading-an-earlier-install)
+[See the whole window](docs/images/overview.webp) · [Install and update](#install) · [Install on Windows](#install-on-windows) · [Upgrading an earlier install](#upgrading-an-earlier-install)
 
 *Every picture is the real app in a demo workspace with fictional projects, sessions and figures.*
 
@@ -232,6 +232,70 @@ python3 "$pkg" install "$repo/packages/agent-usage" --yes
 The feature recipes explain where to place the mods and which companion tools they open. Resolve any shortcut conflicts the manager reports.
 
 Open **Packages** and choose **Update all** to update installed mods and layouts. Newly added tools and future shortcut changes are handled separately. To see daily update status, add a layout block with `{"mod":"pkg","props":{"bar":true}}`.
+
+### Install on Windows
+
+The collection was built on macOS. It runs on Windows with Herdr 0.1.18, but the herdr-pkg route above doesn't work there as written: it needs Python, and on a fresh Windows `python3` is often only the Microsoft Store stub, which runs nothing. Use the Node installer in [`windows/`](windows) instead.
+
+**What Windows needs**
+
+| Tool | Why | Install |
+|---|---|---|
+| [Git for Windows](https://gitforwindows.org) | Every panel runs `sh -c` through Herdr. `sh.exe` comes from Git's `bin` folder | `winget install Git.Git` |
+| [Node.js](https://nodejs.org) 18+ | Runs the installer, Agent Usage and the Claude statusline | `winget install OpenJS.NodeJS.LTS` |
+| [ripgrep](https://github.com/BurntSushi/ripgrep) | Project Search and Go to File | `winget install BurntSushi.ripgrep.MSVC` |
+| [GitHub CLI](https://cli.github.com) (optional) | The Git panel's pull requests and CI checks | `winget install GitHub.cli` |
+
+**One step.** Start Herdr once. Then, from a clone of this repository, run:
+
+```powershell
+git clone https://github.com/c99597795/herdr-powertools.git
+cd herdr-powertools
+node windows/install.mjs --deps --statusline
+```
+
+When it finishes, **quit Herdr completely and start it again** so it picks up the new PATH. Terminals and agents keep running while the window is closed.
+
+The installer does the following:
+
+1. Checks the tools above. With `--deps`, it installs any that are missing with winget.
+2. Adds `C:\Program Files\Git\bin` to your user PATH.
+3. Copies every package's mods into `~/.config/herdr-app/mods/`. It skips `box-dashboard`, the author's own mod with no recipe, and leaves out its status-bar block from the layout.
+4. Installs `layouts/herdr-powertools.json`.
+5. Merges [`windows/keys.json`](windows/keys.json) into your `keys.json`. Keys you already use are kept and listed, and the old file is backed up.
+6. With `--statusline`, sets Claude Code's `statusLine` to [`windows/herdr-statusline.mjs`](windows/herdr-statusline.mjs) so Agent Usage can show Claude's weekly limit. Your `~/.claude/settings.json` is backed up first.
+7. Runs `herdr-app check` on every mod and switches to the `herdr-powertools` layout.
+
+It never overwrites anything. Rerun it with `--update` to replace mods and the layout from an earlier install; the old copies are moved to `~/.config/herdr-app/powertools-backup-<time>/`. `--no-switch` leaves the current layout shown.
+
+**Problems you may hit on Windows, and the fixes**
+
+| What you see | Why | Fix (the installer does it, except where noted) |
+|---|---|---|
+| Search, Git, Files: `` `herdr.exec`: cannot run sh: program not found `` | Herdr started from Windows only has `Git\cmd` on PATH, which has `git.exe` but no `sh.exe` | Add `C:\Program Files\Git\bin` to the user PATH and restart Herdr. Don't use `Git\usr\bin`: it shadows Windows' `find` and `sort`, while `bin\sh.exe` finds its own tools |
+| Search says ripgrep is missing | `rg` isn't installed, or Herdr started before it was | `winget install BurntSushi.ripgrep.MSVC`, then restart Herdr |
+| No **Files** or **Git** button on the tab bar, so no Git panel or diff | The tab bar shows the panels picked on Herdr's welcome screen (shared `workspace.panels`). If only Search was picked, Files and Git are hidden | Run `herdr-app do app.welcome`, turn on Files and Changes. The installer opens it when they're off |
+| Shortcuts in the docs (Cmd+Shift+F, Cmd+O, ...) do nothing | `cmd` in `keys.json` is the Windows key on Windows, and Windows takes most of those | Use the Windows keys below |
+| The usage widget shows Codex but no Claude limit | Claude's limit comes from `~/.claude/statusline/.usage-cache.json`, written by a statusline | `--statusline`, or set `statusLine` to `node "C:/Users/<you>/.claude/statusline/herdr-statusline.mjs"` by hand. Only one statusline can run: this replaces another tool's (such as Orca's) |
+| `python3` does nothing / herdr-pkg fails | `python3.exe` in `WindowsApps` is the Microsoft Store stub | Use `node windows/install.mjs`, or install real Python |
+| The layout's status bar points at a `box-dashboard` mod that isn't installed | herdr-pkg skips that package, but the layout still references it | The installer leaves that block out |
+| Spotify Mini does nothing | It controls the macOS Spotify app through AppleScript | Not on Windows. Its keys aren't added |
+
+**Windows keys** (from [`windows/keys.json`](windows/keys.json); the panel keys only apply in the `herdr-powertools` layout):
+
+| Action | macOS | Windows |
+|---|---|---|
+| Toggle editor / Git panel | Cmd+Shift+E / Ctrl+Cmd+G | Alt+E / Alt+G |
+| Go to File | Cmd+O | Alt+O |
+| Project Search | Cmd+Shift+F | Ctrl+Shift+S (Ctrl+Shift+F stays terminal search) |
+| Next / previous match | F4 / Shift+F4 | F4 / Shift+F4 |
+| Usage dialog | Cmd+Shift+U | Ctrl+Shift+U |
+| Hide names | Cmd+Shift+H | Ctrl+Shift+H |
+| Quick Actions | Alt+Q | Alt+Q |
+| Undo in Files | Cmd+Z | Ctrl+Z (while the Files panel has focus) |
+| Editor: save, find, replace, next/previous match | Cmd+S, Cmd+F, Cmd+Alt+F, Cmd+G / Cmd+Shift+G | Ctrl+S, Ctrl+F, Ctrl+H, F3 / Shift+F3 |
+
+Finder, Trash and Spotify Mini are Mac features. File Explorer, Quick Actions and the external-app launcher have their own Windows code paths.
 
 ### Dependencies and layout placement
 

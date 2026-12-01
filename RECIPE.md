@@ -19,10 +19,30 @@ Start with a 268 px left sidebar. Under the window chrome put a 62 px usage widg
 
 Install the mod packages under `packages/`, then install `layouts/herdr-powertools.json` and merge the root `keys.json`. Follow the full install in the [README](README.md). Keep Herdr's `workspace-chrome`, its block IDs and its active-tab content. Replace the Spaces, Agents, Tabs, pane header, Status, Files and Changes mod references as shown in the layout. Add the usage block, the search child and its always-present zero-height key receiver. Register `editor-links` at the layout root. Install `powertools-settings` for the preferences dialog in the command palette. The status row includes Spotify Mini, Back and Forward and the Quick Actions launcher. The individual Power Tools recipes under `packages/` describe each part, its dependencies and its acceptance checks.
 
+On Windows, install everything with one command from a clone of this repository: `node windows/install.mjs --deps --statusline`, then quit and restart Herdr. Without Python, it follows the same rules as a hand install:
+
+- It installs any missing Git for Windows, ripgrep and GitHub CLI with winget (`--deps`).
+- It puts Git's `bin` folder, the one that holds `sh.exe`, on the user PATH.
+- It copies the mods of every package that has a `RECIPE.md`.
+- It installs the layout without the blocks of skipped packages' mods (`box-status`).
+- It merges `windows/keys.json` without replacing keys already in use.
+- It points Claude Code's statusline at `windows/herdr-statusline.mjs` (`--statusline`).
+- It runs `herdr-app check` on each mod and switches to the layout.
+
+It refuses to overwrite unless you pass `--update`, which moves the replaced files to a backup folder.
+
 ## Watch out
 
 Run Git and ripgrep on the machine holding the project. Agent Usage needs Node 18+ on each machine it reads. Claude's quota needs the statusline cache described in the usage guide. GitHub marks use an authenticated `gh`. The optional message writer sends the change to the chosen provider when requested. Finder, Trash and the system clipboard integrations are Mac-specific. Keep real identifiers for actions while drawing disguised names. Screenshots use a separate demo workspace.
 
+On Windows:
+
+- Herdr's PATH has `Git\cmd` but not `sh.exe`, so every panel fails with `cannot run sh: program not found` until `Git\bin` is on the user PATH and Herdr restarts. Use `Git\bin`, not `Git\usr\bin`, which shadows Windows' `find` and `sort`.
+- The root `keys.json` is macOS-only: there, `cmd` is the Windows key. Use `windows/keys.json`.
+- The tab bar hides the Files and Git buttons unless the welcome screen's `workspace.panels` includes `files` and `changes`.
+- `python3` may be the Microsoft Store stub, so the herdr-pkg route fails.
+- Spotify Mini, Finder and Trash do nothing.
+
 ## Done when
 
-Switch to `herdr-powertools` and open Files, Git and Search from the same tab. Follow a search match to the editor, save it and review the working-tree diff beside the terminal. Mark an agent unread and revisit it. Switch name hiding on and off and confirm the same spaces and files still open. Switch back to the previous layout.
+Switch to `herdr-powertools` and open Files, Git and Search from the same tab. Follow a search match to the editor, save it and review the working-tree diff beside the terminal. Mark an agent unread and revisit it. Switch name hiding on and off and confirm the same spaces and files still open. Switch back to the previous layout. On Windows, `node windows/install.mjs` ends with every `herdr-app check` passing. After the restart, Search finds text without an `sh` error, and Alt+G opens the Git panel.
