@@ -23,6 +23,19 @@ function find(node, id) {
   return null;
 }
 
+// The layout block that shows this mod (for folding the whole Agents section).
+function blockOf(node) {
+  if (!node || typeof node !== "object") return null;
+  if (node.content?.mod === "mark-agents-unread" && node.id) return node.id;
+  for (const child of node.children ?? []) {
+    const found = blockOf(child);
+    if (found) return found;
+  }
+  return null;
+}
+// Folded, the section keeps only its 41 px title row; the Spaces list above takes the rest.
+const SECTION_PX = 41;
+
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
 const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 
@@ -101,6 +114,7 @@ export default class Agents extends View {
       return;
     }
     this.folded = new Set();
+    this.sectionFolded = localStorage.getItem("section") === "folded";
     this.missing = {}; // marked agent -> since when it hasn't been listed
     cx.spawn(async (cx) => {
       for (;;) {
@@ -161,6 +175,7 @@ export default class Agents extends View {
 
   // Key commands: "toggle" marks the agent being looked at unread, or read again.
   command(c) {
+    if (c === "toggle-agents") { if (!narrow()) this.toggleSection(); return; }
     if (c !== "toggle") return;
     const a = agents().find((a) => a.focused);
     if (a) toggle(a.address);
@@ -282,6 +297,14 @@ export default class Agents extends View {
     // Idle: a ring; done: a dot.
     if (a.status === "idle") return div().size(7).mx(3).flex_none().rounded(4).border(1.5).border_color(t.idle ?? t.dim);
     return div().size(7).mx(3).flex_none().rounded(4).bg(a.status === "done" ? color : t.dim + "00");
+  }
+
+  // Folds or unfolds the whole Agents section; the block shrinks to its title row and back.
+  toggleSection() {
+    this.sectionFolded = !this.sectionFolded;
+    localStorage.setItem("section", this.sectionFolded ? "folded" : "open");
+    const id = blockOf(layout()) ?? "agents";
+    run("layout.resize", this.sectionFolded ? { id, px: SECTION_PX } : { id, weight: 1 });
   }
 
   render(cx) {
@@ -532,9 +555,13 @@ export default class Agents extends View {
           .when(!byPriority && top && top !== "idle", (el) => el.child(this.status(t, { status: top }, true)))
           .child(svg("mods/workspace-chrome/chevron-right.svg").size(11).flex_none().text_color(t.dim)));
     };
+    const sectionFolded = !collapsed && this.sectionFolded;
     const rows = collapsed
       ? list.flatMap(withKids)
-      : groups.flatMap((g) => [header(g), ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids))]);
+      : sectionFolded
+        ? []
+        : groups.flatMap((g) => [header(g), ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids))]);
+    const topStatus = list.reduce((m, a) => ((RANK[a.status] ?? 0) > (RANK[m] ?? 0) ? a.status : m), null);
 
     return v_flex()
       .size_full()
@@ -553,7 +580,26 @@ export default class Agents extends View {
             .flex_none()
             .items_center()
             .justify_between()
-            .child(div().text_size(11.5).font_medium().text_color(t.dim).child("Agents"))
+            .child(
+              h_flex()
+                .id("ag-section")
+                .gap(6)
+                .items_center()
+                .cursor_pointer()
+                .text_color(t.dim)
+                .hover((s) => s.text_color(t.foreground))
+                .tooltip(sectionFolded ? "Show agents" : "Hide agents")
+                .on_click((_e, cx) => {
+                  this.toggleSection();
+                  cx.notify();
+                })
+                .child(svg(`mods/workspace-chrome/chevron-${sectionFolded ? "right" : "down"}.svg`).size(11).flex_none())
+                .child(div().text_size(11.5).font_medium().child("Agents"))
+                // Folded: how many, and the most urgent one's state.
+                .when(sectionFolded && list.length > 0, (el) => el
+                  .child(div().text_size(11).child(String(list.length)))
+                  .when(Boolean(topStatus) && topStatus !== "idle", (el) => el.child(this.status(t, { status: topStatus }, true)))),
+            )
             .child(
               div()
                 .id("ag-sort")
@@ -566,7 +612,7 @@ export default class Agents extends View {
             ),
         ),
       )
-      .when(list.length === 0 && !collapsed, (el) =>
+      .when(list.length === 0 && !collapsed && !sectionFolded, (el) =>
         el.child(div().px(12).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
       )
       .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").children(rows))

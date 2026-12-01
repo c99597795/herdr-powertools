@@ -23,6 +23,18 @@
       "command": "spaces-sidebar.unfold-all",
       "group": "Spaces",
       "words": "expand folders"
+    },
+    {
+      "title": "Show Agents Under Every Space",
+      "command": "spaces-sidebar.show-agents",
+      "group": "Spaces",
+      "words": "agents expand collapse space list"
+    },
+    {
+      "title": "Hide Agents Under Every Space",
+      "command": "spaces-sidebar.hide-agents",
+      "group": "Spaces",
+      "words": "agents expand collapse space list"
     }
   ]
 }
