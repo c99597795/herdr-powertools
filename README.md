@@ -186,7 +186,7 @@ Commands without a key (folders, the Git panel's, the diff's, more of the editor
 
 ## Install
 
-On Windows, see [Connect Herdr to Ubuntu on WSL over SSH](docs/windows-wsl-ssh.md) for a complete setup and verification guide for people and coding agents.
+On Windows, see [Connect Herdr to Ubuntu on WSL over SSH](docs/windows-wsl-ssh.md) for a complete setup and verification guide for people and coding agents. To get Claude Code agents back after `wsl --shutdown` or a Windows restart, see [Resume Claude Code in WSL after a restart](docs/windows-wsl-resume.md).
 
 ### Install and update with herdr-pkg
 
