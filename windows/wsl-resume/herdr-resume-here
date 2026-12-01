@@ -1,0 +1,13 @@
+#!/bin/sh
+# Typed into a Herdr terminal by herdr-resume-agents: resumes the Claude Code session this
+# terminal ran before WSL restarted, in its folder. Safe to run by hand too.
+dir="${XDG_STATE_HOME:-$HOME/.local/state}/herdr-agents"
+t="$HC_TERMINAL_ID"
+[ -n "$t" ] || { echo "herdr-resume-here: not in a Herdr terminal" >&2; exit 1; }
+f="$dir/$t"; [ -f "$f" ] || f="$dir/$t.tried"
+[ -f "$f" ] || { echo "herdr-resume-here: no Claude session recorded for $t" >&2; exit 1; }
+id=$(sed -n 1p "$f"); cwd=$(sed -n 2p "$f")
+case "$id" in ''|*[!0-9A-Za-z-]*) echo "herdr-resume-here: bad record $f" >&2; exit 1 ;; esac
+[ -n "$cwd" ] && [ -d "$cwd" ] && cd "$cwd"
+echo "Resuming Claude session $id in $(pwd)"
+claude --resume "$id"

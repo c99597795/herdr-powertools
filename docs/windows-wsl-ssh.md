@@ -154,7 +154,7 @@ hc exec --on wsl -- id -un
 
 In a running Herdr window, create a space on `wsl` from the sidebar or, with the app CLI, `herdr-app do space.new --name 'Ubuntu WSL' --machine wsl --focus false`. The latter leaves the person's current space in view. Use `herdr-app ls` and `hc read` on the returned remote terminal to confirm that the space belongs to `wsl` and shows a Linux shell. If the app is not running, the machine can still be added with `hc`; create the space when the app is open.
 
-The proxy starts Ubuntu when a connection is attempted. This is not a promise that WSL or its programs survive a Windows shutdown, `wsl --shutdown`, or the absence of every WSL client. If Herdr warns that Linux programs end when the last login ends, inspect the warning and consider enabling user lingering; lingering alone does not keep a stopped WSL distribution running.
+The proxy starts Ubuntu when a connection is attempted. This is not a promise that WSL or its programs survive a Windows shutdown, `wsl --shutdown`, or the absence of every WSL client. If Herdr warns that Linux programs end when the last login ends, inspect the warning and consider enabling user lingering; lingering alone does not keep a stopped WSL distribution running. To bring Claude Code sessions back after WSL restarts, see [Resume Claude Code in WSL after a restart](windows-wsl-resume.md).
 
 ## Sources
 

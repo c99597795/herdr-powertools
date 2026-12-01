@@ -1,0 +1,10 @@
+[Unit]
+Description=Resume Claude Code sessions in Herdr terminals after WSL starts
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/herdr-resume-agents
+TimeoutStartSec=660
+
+[Install]
+WantedBy=default.target

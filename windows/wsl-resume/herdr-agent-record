@@ -1,0 +1,26 @@
+#!/bin/sh
+# Claude Code SessionStart / SessionEnd hook: remembers which Herdr terminal runs which
+# Claude session, so herdr-resume-agents can give it back after WSL restarts.
+# One file per terminal in ~/.local/state/herdr-agents/<terminal>: line 1 the session id,
+# line 2 its folder. A session ended on purpose (/exit, Ctrl+D, logout) is forgotten.
+input=$(cat)
+[ -n "$HC_TERMINAL_ID" ] || exit 0
+dir="${XDG_STATE_HOME:-$HOME/.local/state}/herdr-agents"
+mkdir -p "$dir" 2>/dev/null || exit 0
+field() { printf '%s\n' "$input" | sed -n "s/.*\"$1\" *: *\"\\([^\"]*\\)\".*/\\1/p" | head -n 1; }
+id=$(field session_id)
+event=$(field hook_event_name)
+reason=$(field reason)
+case "$id" in ''|*[!0-9A-Za-z-]*) exit 0 ;; esac
+f="$dir/$HC_TERMINAL_ID"
+case "$event" in
+  SessionStart)
+    printf '%s\n%s\n' "$id" "$PWD" > "$f.tmp" && mv "$f.tmp" "$f"
+    rm -f "$f.tried" ;;
+  SessionEnd)
+    case "$reason" in
+      prompt_input_exit|logout)
+        [ -f "$f" ] && [ "$(head -n 1 "$f")" = "$id" ] && rm -f "$f" ;;
+    esac ;;
+esac
+exit 0

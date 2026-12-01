@@ -1,0 +1,42 @@
+#!/bin/sh
+# After WSL starts: each Herdr terminal that lost its Claude Code session (WSL shutdown,
+# Windows restart) gets it back with `claude --resume <id>` in its folder.
+# Only terminals that are a bare shell now; each record is tried once.
+#   herdr-resume-agents [--dry-run]
+dry=; [ "$1" = "--dry-run" ] && dry=1
+PATH="$HOME/.local/bin:$PATH"
+dir="${XDG_STATE_HOME:-$HOME/.local/state}/herdr-agents"
+[ -d "$dir" ] || exit 0
+ls "$dir" | grep -q -v -e '\.tmp$' -e '\.tried$' || exit 0
+
+# Wait for herdr-core and its terminals (up to 10 minutes).
+list=; i=0
+while [ $i -lt 120 ]; do
+  list=$(hc ls --json 2>/dev/null)
+  printf '%s' "$list" | grep -q '"address"' && break
+  list=; i=$((i + 1)); sleep 5
+done
+[ -n "$list" ] || { echo "herdr-core has no terminals; nothing resumed"; exit 0; }
+[ -z "$dry" ] && sleep 3   # let the restored shells draw their prompt
+
+for f in "$dir"/*; do
+  [ -f "$f" ] || continue
+  case "$f" in *.tmp|*.tried) continue ;; esac
+  t=$(basename "$f")
+  id=$(sed -n 1p "$f"); cwd=$(sed -n 2p "$f")
+  case "$id" in ''|*[!0-9A-Za-z-]*) continue ;; esac
+  agent=$(printf '%s' "$list" | tr '{' '\n' | grep "\"address\":\"$t\"" | sed -n 's/.*"agent":"\([^"]*\)".*/\1/p' | head -n 1)
+  case "$agent" in
+    bash|zsh|sh|fish|dash) ;;
+    '') echo "$t: gone, skipped"; continue ;;
+    *) echo "$t: runs $agent, skipped"; continue ;;
+  esac
+  # `hc send` wraps text for a terminal that ran an agent, which a shell can't run, and
+  # `hc keys` types only plain keys: type a helper's name, which reads this record itself.
+  if [ -n "$dry" ]; then echo "$t: would resume $id in $cwd"; continue; fi
+  mv "$f" "$f.tried"
+  # Plain letters only: a modified key (ctrl+u) is sent as an escape sequence while the
+  # terminal is still in a keyboard mode its old program turned on.
+  if hc keys "$t" $(printf '%s' herdr-resume-here | sed 's/./& /g') enter >/dev/null 2>&1; then echo "$t: resumed $id"
+  else mv "$f.tried" "$f"; echo "$t: typing failed"; fi
+done
