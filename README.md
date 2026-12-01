@@ -186,6 +186,8 @@ Commands without a key (folders, the Git panel's, the diff's, more of the editor
 
 ## Install
 
+On Windows, see [Connect Herdr to Ubuntu on WSL over SSH](docs/windows-wsl-ssh.md) for a complete setup and verification guide for people and coding agents.
+
 ### Install and update with herdr-pkg
 
 Start Herdr once. From a clone of this repository, install the community [herdr-pkg manager](https://github.com/manastalukdar/herdr-pkg#install) if you do not already use it. The full install below uses `gh` and `jq`. Sign in with `gh auth login` because the file icons alone exceed GitHub's anonymous hourly download quota.
